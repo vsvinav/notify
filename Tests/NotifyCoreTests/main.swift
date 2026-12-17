@@ -1245,6 +1245,13 @@ do {
     check(called == "stop", "dv is called with stop")
     KillSwitch.script = dir.appendingPathComponent("missing")
     if case .success = KillSwitch.stop() { preconditionFailure("missing script must fail") }
+    let slow = dir.appendingPathComponent("slow")
+    try Data("#!/bin/sh\nsleep 5\n".utf8).write(to: slow)
+    try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: slow.path)
+    KillSwitch.script = slow
+    let started = Date()
+    guard case .failure(let timeout) = KillSwitch.stop(timeout: 1) else { preconditionFailure("hung script must fail") }
+    check(timeout.localizedDescription.contains("timed out") && Date().timeIntervalSince(started) < 4, "hung dv stop is bounded by the timeout")
     let kill = try JSONDecoder().decode(MobileControl.self, from: Data(#"{"id":"11111111-1111-4111-8111-111111111111","sessionID":"s1","ticket":"g1","action":"kill","text":""}"#.utf8))
     check(kill.isValid && kill.successStatuses == ["stopped"], "kill with empty text is valid and acknowledges stopped")
     let killWithText = try JSONDecoder().decode(MobileControl.self, from: Data(#"{"id":"11111111-1111-4111-8111-111111111111","sessionID":"s1","ticket":"g1","action":"kill","text":"x"}"#.utf8))

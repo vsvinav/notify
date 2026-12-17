@@ -1171,9 +1171,14 @@ final class Store: ObservableObject {
                 return
             }
             try? record(session: session, action: "\(connection.transport == .internet ? "Internet phone" : "Phone") requested emergency stop of Digital Vinav", automatic: false)
-            switch KillSwitch.stop() {
-            case .success: connection.completeControl(control, commandID: control.id, status: "stopped", detail: "Digital Vinav stopped. Run dv start on the Mac to resume.")
-            case .failure(let error): connection.completeControl(control, status: "failed", detail: "", error: error.localizedDescription)
+            DispatchQueue.global(qos: .userInitiated).async {
+                let result = KillSwitch.stop()
+                DispatchQueue.main.async {
+                    switch result {
+                    case .success: connection.completeControl(control, commandID: control.id, status: "stopped", detail: "Digital Vinav stopped. Run dv start on the Mac to resume.")
+                    case .failure(let error): connection.completeControl(control, status: "failed", detail: "", error: error.localizedDescription)
+                    }
+                }
             }
             return
         }
@@ -1202,9 +1207,14 @@ final class Store: ObservableObject {
     func emergencyStop(_ session: SessionRecord) {
         guard session.persona == "digital-vinav" else { return }
         try? record(session: session, action: "Requested emergency stop of Digital Vinav", automatic: false)
-        switch KillSwitch.stop() {
-        case .success: error = "Digital Vinav stopped. Run dv start to resume."
-        case .failure(let failure): error = "Emergency stop failed: \(failure.localizedDescription)"
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let result = KillSwitch.stop()
+            DispatchQueue.main.async {
+                switch result {
+                case .success: self?.error = "Digital Vinav stopped. Run dv start to resume."
+                case .failure(let failure): self?.error = "Emergency stop failed: \(failure.localizedDescription)"
+                }
+            }
         }
     }
 

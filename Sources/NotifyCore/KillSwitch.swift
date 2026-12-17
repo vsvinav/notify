@@ -4,16 +4,26 @@ import Foundation
 public enum KillSwitch {
     public static var script = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".copilot/dv/bin/dv")
 
-    public static func stop() -> Result<Void, Error> {
+    /// Blocks the calling thread for at most `timeout` seconds; callers run it off the main thread.
+    public static func stop(timeout: TimeInterval = 10) -> Result<Void, Error> {
         guard FileManager.default.isExecutableFile(atPath: script.path) else {
-            return .failure(NSError(domain: "KillSwitch", code: 1, userInfo: [NSLocalizedDescriptionKey: "dv script missing at \(script.path)"]))
+            return .failure(failure(1, "dv script missing at \(script.path)"))
         }
         let process = Process()
         process.executableURL = script
         process.arguments = ["stop"]
+        let exited = DispatchSemaphore(value: 0)
+        process.terminationHandler = { _ in exited.signal() }
         do { try process.run() } catch { return .failure(error) }
-        process.waitUntilExit()
+        if exited.wait(timeout: .now() + timeout) == .timedOut {
+            process.terminate()
+            return .failure(failure(2, "dv stop timed out after \(Int(timeout)) s"))
+        }
         return process.terminationStatus == 0 ? .success(()) :
-            .failure(NSError(domain: "KillSwitch", code: Int(process.terminationStatus), userInfo: [NSLocalizedDescriptionKey: "dv stop exited \(process.terminationStatus)"]))
+            .failure(failure(Int(process.terminationStatus), "dv stop exited \(process.terminationStatus)"))
+    }
+
+    private static func failure(_ code: Int, _ message: String) -> NSError {
+        NSError(domain: "KillSwitch", code: code, userInfo: [NSLocalizedDescriptionKey: message])
     }
 }
