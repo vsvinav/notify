@@ -82,6 +82,14 @@ Sending a reply does not dismiss it before acknowledgement.
 
 **Dangerous Auto-yes is optional and dangerous.** It may approve destructive commands and external actions. It is session-specific, requires explicit confirmation, resets on provider disconnect/restart (not phone disconnect), and never bypasses runtime restrictions. [Limits and Off controls](docs/guide.md#dangerous-auto-yes).
 
+## Digital Vinav
+
+Start the bridge with `NOTIFY_PERSONA=digital-vinav` and the session is listed as **Digital Vinav** on the Mac and the phone.
+A request can carry a category by prefixing the `ask_user` message with `[dv:approval]`, `[dv:urgent]`, `[dv:digest]` or `[dv:info]`. Untagged requests count as approvals. The tag is removed from the title before display.
+Approvals and urgent requests behave like any other request. Digest and info requests do not raise the Mac panel, play a sound or add to the badge; the phone shows them under **Briefings**. The push text for each category is fixed in `src/push.mjs` of the mobile relay; info requests send no push at all.
+To halt Digital Vinav, reply `STOP` to one of its questions, or use **Emergency stop Digital Vinav** from the Mac **Session** menu or the phone's session page. Each of these runs `~/.copilot/dv/bin/dv stop`.
+The phone reports its timezone and the Mac writes it to `~/Library/Application Support/Notify/phone.json` for local tools to read.
+
 ## Optional dashboard
 
 **Native Mac Dashboard (beta 8 / build 18):** with the included
