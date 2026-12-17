@@ -606,6 +606,10 @@ final class Store: ObservableObject {
     private var manualPending: [(session: SessionRecord, request: AgentRequest)] {
         pending.filter { !automaticallySending.contains($0.request.id) }
     }
+    /// Digest and info requests stay listed but never raise the alert state.
+    private var urgentPending: [(session: SessionRecord, request: AgentRequest)] {
+        manualPending.filter(\.request.blocksAttention)
+    }
     var attentionRequest: PendingAttention? {
         if let selection = attentionSelection {
             if let session = registry.sessions[selection.sessionID],
@@ -615,7 +619,7 @@ final class Store: ObservableObject {
             // Observation refreshes may forget requests without resolving them.
             return selection
         }
-        return manualPending.first.map { PendingAttention(session: $0.session, request: $0.request) }
+        return urgentPending.first.map { PendingAttention(session: $0.session, request: $0.request) }
     }
     var attentionIsActionable: Bool {
         guard let item = attentionRequest, let session = registry.sessions[item.sessionID] else { return false }
@@ -623,7 +627,7 @@ final class Store: ObservableObject {
     }
     var additionalAttentionCount: Int {
         guard let current = attentionRequest else { return 0 }
-        return manualPending.filter { $0.session.id != current.sessionID || $0.request.id != current.requestID }.count
+        return urgentPending.filter { $0.session.id != current.sessionID || $0.request.id != current.requestID }.count
     }
     func phoneAttentionSnapshot() -> MobileAttention? {
         let current: MobileAttentionItem?
@@ -663,7 +667,7 @@ final class Store: ObservableObject {
         decisionFocus = UUID()
     }
     var waitingCount: Int {
-        manualPending.count
+        urgentPending.count
     }
     var floatingRequests: [(session: SessionRecord, request: AgentRequest)] {
         pending.filter { !snoozed.contains($0.request.id) && !automaticallySending.contains($0.request.id) }
@@ -857,6 +861,7 @@ final class Store: ObservableObject {
                 !$0.connected && ($0.id == packet.sourceSessionID || $0.sourceSessionID == packet.sourceSessionID && packet.sourceSessionID != nil)
             }.map(\.id)
             if let title = packet.title { registry.title(packet.sessionID, text: title, sourceSessionID: packet.sourceSessionID) }
+            if let persona = packet.persona { registry.persona(packet.sessionID, value: persona) }
             for alias in aliases where registry.sessions[alias] == nil {
                 if selectedID == alias { selectedID = packet.sessionID }
                 if steeringSessionID == alias { steeringSessionID = packet.sessionID }
@@ -934,7 +939,7 @@ final class Store: ObservableObject {
             if !announcedIDs.contains(request.id) {
                 announcedIDs.append(request.id)
                 if announcedIDs.count > 1000 { announcedIDs.removeFirst() }
-                attentionIDs.insert(request.id)
+                if request.blocksAttention { attentionIDs.insert(request.id) }
             }
             if !alreadyPresent, let session = registry.sessions[packet.sessionID],
                let scope = automation.scope(for: request, session: session, safeEnabled: autoYes, muted: mutedSessions.contains(packet.sessionID)) {
@@ -1056,7 +1061,8 @@ final class Store: ObservableObject {
                 ticket: connection.ticket(sessionID: session.id, request: request),
                 notificationID: (session.sourceSessionID ?? session.id) + ":" + request.id,
                 request: request, fields: RequestContext.fields(from: request.detail, isQuestion: request.kind == "question").map(MobileField.init),
-                sending: sending.contains(request.id), error: requestErrors[request.id])
+                sending: sending.contains(request.id), error: requestErrors[request.id],
+                category: request.effectiveCategory, persona: session.persona)
         }
     }
 

@@ -100,12 +100,19 @@ public struct SessionRegistry {
         var session = SessionRecord(id: id, agent: agent, cwd: cwd)
         session.output = previous?.output ?? ""
         session.title = previous?.title ?? ""
+        session.persona = previous?.persona
         session.synopsis = previous?.synopsis ?? ""
         session.sourceSessionID = previous?.sourceSessionID
         session.activity = previous?.activity ?? SessionActivity()
         session.ownerPID = previous?.ownerPID
         if cwd.isEmpty { session.cwd = previous?.cwd ?? "" }
         sessions[id] = session
+    }
+    /// Accepts a short slug such as "digital-vinav"; anything else is dropped.
+    public mutating func persona(_ id: String, value: String) {
+        guard !value.isEmpty, value.count <= 32,
+              value.unicodeScalars.allSatisfy({ CharacterSet.letters.contains($0) || $0 == "-" }) else { return }
+        sessions[id]?.persona = value
     }
     public mutating func title(_ id: String, text: String, sourceSessionID: String? = nil) {
         if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {

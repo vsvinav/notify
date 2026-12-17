@@ -149,6 +149,34 @@ let emptyArray = try JSONDecoder().decode(AgentRequest.self, from: Data(emptyArr
 check(emptyArray.accepts(decision: "answer", answers: ["checks": []]), "Required arrays can explicitly select none")
 check(!emptyArray.accepts(decision: "answer", answers: [:]), "A required field cannot be omitted")
 
+do {
+    let json = #"{"id":"r1","kind":"question","title":"Digest","detail":"","autoEligible":false,"category":"digest","questions":[{"id":"0","text":"Items","multiple":true,"allowFreeform":false,"options":[{"label":"A","description":""}]}]}"#
+    let request = try JSONDecoder().decode(AgentRequest.self, from: Data(json.utf8))
+    check(request.category == "digest", "Category must decode")
+    check(request.isValid, "Known category is valid")
+    check(request.effectiveCategory == "digest", "effectiveCategory returns the category")
+    check(request.blocksAttention == false, "digest does not block attention")
+
+    let bogus = json.replacingOccurrences(of: "\"digest\"", with: "\"bogus\"")
+    let invalid = try JSONDecoder().decode(AgentRequest.self, from: Data(bogus.utf8))
+    check(!invalid.isValid, "Unknown category is rejected")
+
+    let plain = json.replacingOccurrences(of: ",\"category\":\"digest\"", with: "")
+    let legacy = try JSONDecoder().decode(AgentRequest.self, from: Data(plain.utf8))
+    check(legacy.isValid && legacy.effectiveCategory == "approval" && legacy.blocksAttention, "Missing category means approval")
+
+    var personaRegistry = SessionRegistry()
+    personaRegistry.register(id: "dv", agent: "copilot", cwd: "")
+    personaRegistry.title("dv", text: "Some other title")
+    personaRegistry.persona("dv", value: "digital-vinav")
+    check(personaRegistry.sessions["dv"]?.persona == "digital-vinav", "Persona is stored on the session")
+    check(personaRegistry.sessions["dv"]?.name == "Digital Vinav", "Digital Vinav persona wins over the title")
+    personaRegistry.persona("dv", value: "bad persona!")
+    check(personaRegistry.sessions["dv"]?.persona == "digital-vinav", "Malformed persona is ignored")
+    personaRegistry.register(id: "dv", agent: "copilot", cwd: "")
+    check(personaRegistry.sessions["dv"]?.persona == "digital-vinav", "Persona survives a reconnect")
+}
+
 var replies = ReplyWorkspace()
 replies.update(requestIDs: ["first"])
 replies.drafts["first"] = ReplyDraft(selections: ["0": ["A"]], freeText: ["1": "Draft"])

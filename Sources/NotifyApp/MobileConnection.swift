@@ -154,6 +154,8 @@ struct MobileItem: Encodable {
     let fields: [MobileField]
     let sending: Bool
     let error: String?
+    let category: String
+    let persona: String?
 }
 
 struct MobileAttentionItem: Codable, Equatable {

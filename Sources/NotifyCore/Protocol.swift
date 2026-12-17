@@ -55,11 +55,18 @@ public struct AgentRequest: Codable, Identifiable, Hashable {
     public let questions: [AgentQuestion]
     public let permissionOptions: [PermissionOption]?
     public let supportsFeedback: Bool?
+    public let category: String?
+
+    public static let categories = ["approval", "urgent", "digest", "info"]
+    public var effectiveCategory: String { category ?? "approval" }
+    /// Approvals and urgent items need Vinav now; digests and info can wait.
+    public var blocksAttention: Bool { ["approval", "urgent"].contains(effectiveCategory) }
 
     public var isValid: Bool {
         let options = permissionOptions ?? []
         return !id.isEmpty && id.count <= 128 && !title.isEmpty &&
         ["permission", "question"].contains(kind) &&
+        (category == nil || Self.categories.contains(category!)) &&
         (options.isEmpty || (kind == "permission" && options.count <= 12 &&
             options.allSatisfy(\.isValid) && Set(options.map(\.id)).count == options.count)) &&
         (kind != "question" || (!questions.isEmpty && Set(questions.map(\.id)).count == questions.count))
@@ -110,6 +117,7 @@ public struct AgentPacket: Decodable {
     public let automatic: Bool?
     public let cancelled: Bool?
     public let title: String?
+    public let persona: String?
     public let sourceSessionID: String?
     public let steering: Bool?
     public let steeringImmediate: Bool?
@@ -134,6 +142,7 @@ public struct SessionRecord: Identifiable {
     public let agent: String
     public var cwd: String
     public var title = ""
+    public var persona: String?
     public var synopsis = ""
     public var sourceSessionID: String?
     public var canSteer = false
@@ -160,7 +169,7 @@ public struct SessionRecord: Identifiable {
     public var output = ""
     public var requests: [AgentRequest] = []
     public var updated = Date()
-    public var name: String { !title.isEmpty ? title : (cwd.isEmpty ? "\(agent.capitalized) / \(id.prefix(8))" : URL(fileURLWithPath: cwd).lastPathComponent) }
+    public var name: String { persona == "digital-vinav" ? "Digital Vinav" : !title.isEmpty ? title : (cwd.isEmpty ? "\(agent.capitalized) / \(id.prefix(8))" : URL(fileURLWithPath: cwd).lastPathComponent) }
     public var projectLabel: String { cwd.isEmpty ? String(id.prefix(8)) : URL(fileURLWithPath: cwd).lastPathComponent }
     public var state: String { isSaved ? "saved" : (needsSetup ? "setup" : (!connected ? "disconnected" : (!requests.isEmpty ? "waiting" : baseState))) }
     public var workHeadline: String {
