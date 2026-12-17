@@ -256,7 +256,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             panel.orderOut(nil)
             return
         }
-        if !panel.isVisible { positionPanel(); panel.orderFrontRegardless() }
+        // Digest and info requests stay in an already visible panel but never raise it.
+        if !panel.isVisible, store.waitingCount > 0 { positionPanel(); panel.orderFrontRegardless() }
         if !new.isEmpty {
             if !panel.isVisible { positionPanel() }
             panel.orderFrontRegardless()

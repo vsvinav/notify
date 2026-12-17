@@ -760,7 +760,7 @@ final class Store: ObservableObject {
         selectedRequestID = request
         selectedID = id
         sessionSelectionRevision &+= 1
-        if let item = manualPending.first(where: { $0.session.id == id && (request == nil || $0.request.id == request) }) {
+        if let item = urgentPending.first(where: { $0.session.id == id && (request == nil || $0.request.id == request) }) {
             attentionSelection = PendingAttention(session: item.session, request: item.request)
         }
         if previous != attentionRequest { publishPhones() }
@@ -815,7 +815,7 @@ final class Store: ObservableObject {
         onAttentionChange?()
         DispatchQueue.main.asyncAfter(deadline: .now() + 300) { [weak self] in
             self?.snoozed.remove(id)
-            self?.attentionIDs.insert(id)
+            if self?.pending.contains(where: { $0.request.id == id && $0.request.blocksAttention }) == true { self?.attentionIDs.insert(id) }
             self?.onAttentionChange?()
         }
     }
