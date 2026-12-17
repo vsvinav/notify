@@ -21,12 +21,23 @@ export interface Request {
   supportsFeedback?: boolean;
   questions: Question[];
   permissionOptions?: PermissionOption[];
+  category?: Category;
 }
 
 export interface PermissionOption {
   id: string;
   label: string;
   detail: string;
+}
+
+export const CATEGORIES = ["approval", "urgent", "digest", "info"] as const;
+export type Category = typeof CATEGORIES[number];
+
+export function parseCategoryTag(title: string): { category: Category; title: string } {
+  const match = /^\[dv:([a-z]+)\]\s*/.exec(title);
+  if (!match || !(CATEGORIES as readonly string[]).includes(match[1])) return { category: "approval", title };
+  const rest = title.slice(match[0].length).trim();
+  return { category: match[1] as Category, title: rest || "Digital Vinav" };
 }
 
 export interface Reply {

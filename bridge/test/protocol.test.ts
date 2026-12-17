@@ -137,3 +137,18 @@ test("Copilot Other answers retain text for boolean and numeric presentation fie
   assert.deepEqual(formContent(schema, { enabled: ["Yes"], count: ["3"] }, true), { enabled: true, count: 3 });
   assert.throws(() => formContent(schema, { enabled: ["Yes"], count: ["3"] }), /Invalid number/);
 });
+
+test("parseCategoryTag strips a leading [dv:<category>] tag", async () => {
+  const { parseCategoryTag } = await load();
+  assert.deepEqual(parseCategoryTag("[dv:digest] Your digest"), { category: "digest", title: "Your digest" });
+  assert.deepEqual(parseCategoryTag("[dv:urgent]\nMeeting in 10 min"), { category: "urgent", title: "Meeting in 10 min" });
+  assert.deepEqual(parseCategoryTag("[dv:info] FYI"), { category: "info", title: "FYI" });
+  assert.deepEqual(parseCategoryTag("[dv:approval] Commit?"), { category: "approval", title: "Commit?" });
+});
+
+test("parseCategoryTag leaves untagged or unknown tags alone", async () => {
+  const { parseCategoryTag } = await load();
+  assert.deepEqual(parseCategoryTag("Plain title"), { category: "approval", title: "Plain title" });
+  assert.deepEqual(parseCategoryTag("[dv:bogus] x"), { category: "approval", title: "[dv:bogus] x" });
+  assert.deepEqual(parseCategoryTag("[dv:digest]"), { category: "digest", title: "Digital Vinav" });
+});
