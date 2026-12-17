@@ -118,7 +118,7 @@ export function formQuestions(schema: unknown, agentInitiated = false): Question
       id, text: title + (typeof field.description === "string" ? `\n${field.description}` : ""),
       multiple: field.type === "array", allowFreeform: agentInitiated || options.length === 0,
       required: required.includes(id), options,
-      ...(field.type === "array" ? { minimumSelections: !agentInitiated && typeof field.minItems === "number" ? field.minItems : 0 } : {})
+      ...(field.type === "array" ? { minimumSelections: typeof field.minItems === "number" ? field.minItems : required.includes(id) ? 1 : 0 } : {})
     };
   });
 }

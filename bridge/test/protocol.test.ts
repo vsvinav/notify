@@ -96,6 +96,23 @@ test("required multi-select can explicitly select none when the schema allows it
   assert.deepEqual(formContent(schema, { checks: [] }), { checks: [] });
 });
 
+test("Copilot-initiated required multi-select rejects an empty selection", async () => {
+  const { formQuestions, formContent, validateReply } = await load();
+  const properties = { do: { type: "array", items: { anyOf: [{ const: "a", title: "A" }] } } };
+  const schema = { type: "object", required: ["do"], properties };
+  const questions = formQuestions(schema, true);
+  assert.equal(questions[0].minimumSelections, 1);
+  assert.equal(validateReply({ id: "q", kind: "question", title: "", detail: "", autoEligible: false, questions },
+    { requestID: "q", decision: "answer", answers: { do: [] } }), false);
+  assert.throws(() => formContent(schema, { do: [] }, true), /Invalid answer/);
+
+  const optional = { type: "object", properties };
+  const optionalQuestions = formQuestions(optional, true);
+  assert.equal(optionalQuestions[0].minimumSelections, 0);
+  assert.equal(validateReply({ id: "q", kind: "question", title: "", detail: "", autoEligible: false, questions: optionalQuestions },
+    { requestID: "q", decision: "answer", answers: { do: [] } }), true);
+});
+
 test("Copilot suggested choices allow Other while external MCP enums stay closed", async () => {
   const { formQuestions, formContent } = await load();
   const schema = { type: "object", required: ["choice", "checks"], properties: {
