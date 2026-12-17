@@ -258,6 +258,7 @@ public struct MobileWorkspace {
             let managementTicket: String; let subagentTypes: [String]; let subagentModels: [String]
             let sessionActions: MobileSessionActions?
             let persona: String?
+            let stoppable: Bool
         }
         struct Snapshot: Encodable {
             let type = "workspace"
@@ -285,7 +286,7 @@ public struct MobileWorkspace {
                     subagentCleanup: session.connected && session.agent == "copilot" && session.canCleanupIdleSubagents),
                 runningCount: session.team?.runningCount ?? 0, idleCount: session.team?.idleCount ?? 0, dangerousAutoYes: policies[session.id],
                 managementTicket: managementTicket(for: session), subagentTypes: session.subagentTypes, subagentModels: session.subagentModels,
-                sessionActions: sessionActions[session.id], persona: session.persona)
+                sessionActions: sessionActions[session.id], persona: session.persona, stoppable: session.stoppable)
         }, total: sessions.count, truncated: sessions.count > 256)
         while true {
             let data = try Self.encoder().encode(snapshot)

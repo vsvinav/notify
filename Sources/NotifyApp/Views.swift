@@ -564,9 +564,9 @@ struct FloatingView: View {
                         Button("Open session") { store.select(item.session.id, request: item.request.id); openCenter() }
                         Button("Open in iTerm2") { store.openTerminal(item.session) }.disabled(item.session.ownerPID == nil)
                         Button("Steer") { store.showSteering(item.session.id) }.disabled(!item.session.canSteer)
-                        if item.session.persona == "digital-vinav" {
+                        if item.session.stoppable {
                             Divider()
-                            Button("Emergency stop Digital Vinav", role: .destructive) { store.emergencyStop(item.session) }
+                            Button("Emergency stop \(item.session.name)", role: .destructive) { store.emergencyStop(item.session) }
                         }
                     }
                     Spacer()

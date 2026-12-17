@@ -137,12 +137,21 @@ public struct AgentPacket: Decodable {
     public let subagentModels: [String]?
 }
 
+public enum Persona {
+    /// "ops-bot" -> "Ops Bot": each dash-separated word capitalised.
+    public static func displayName(_ slug: String) -> String {
+        slug.split(separator: "-").map { $0.prefix(1).uppercased() + $0.dropFirst() }.joined(separator: " ")
+    }
+}
+
 public struct SessionRecord: Identifiable {
     public let id: String
     public let agent: String
     public var cwd: String
     public var title = ""
     public var persona: String?
+    /// True when the persona has an executable stop command; only then is emergency stop offered.
+    public var stoppable = false
     public var synopsis = ""
     public var sourceSessionID: String?
     public var canSteer = false
@@ -169,7 +178,10 @@ public struct SessionRecord: Identifiable {
     public var output = ""
     public var requests: [AgentRequest] = []
     public var updated = Date()
-    public var name: String { persona == "digital-vinav" ? "Digital Vinav" : !title.isEmpty ? title : (cwd.isEmpty ? "\(agent.capitalized) / \(id.prefix(8))" : URL(fileURLWithPath: cwd).lastPathComponent) }
+    public var name: String {
+        if let persona { return Persona.displayName(persona) }
+        return !title.isEmpty ? title : (cwd.isEmpty ? "\(agent.capitalized) / \(id.prefix(8))" : URL(fileURLWithPath: cwd).lastPathComponent)
+    }
     public var projectLabel: String { cwd.isEmpty ? String(id.prefix(8)) : URL(fileURLWithPath: cwd).lastPathComponent }
     public var state: String { isSaved ? "saved" : (needsSetup ? "setup" : (!connected ? "disconnected" : (!requests.isEmpty ? "waiting" : baseState))) }
     public var workHeadline: String {

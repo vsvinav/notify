@@ -1,9 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, writeFile, chmod, readFile } from "node:fs/promises";
+import { mkdtemp, mkdir, writeFile, chmod, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { isStopReply, runDvStop } from "../dist/killswitch.js";
+import { isStopReply, runStop, stopCommandPath } from "../dist/killswitch.js";
 
 test("isStopReply matches only an exact STOP answer", () => {
   assert.equal(isStopReply({ a: ["STOP"] }), true);
@@ -19,24 +19,33 @@ test("isStopReply ignores STOP when it is one of the offered option labels", () 
   assert.equal(isStopReply({ choice: ["STOP"] }, []), true);
 });
 
-test("runDvStop runs the dv script with 'stop' and reports success", async () => {
-  const dir = await mkdtemp(join(tmpdir(), "dv-"));
-  const script = join(dir, "dv");
+async function home(persona, body) {
+  const dir = await mkdtemp(join(tmpdir(), "notify-home-"));
+  const command = stopCommandPath(persona, dir);
+  await mkdir(join(command, ".."), { recursive: true });
+  await writeFile(command, body);
+  await chmod(command, 0o700);
+  return dir;
+}
+
+test("stopCommandPath is fixed per persona under the Notify support folder", () => {
+  assert.equal(stopCommandPath("ops-bot", "/h"), "/h/Library/Application Support/Notify/personas/ops-bot/stop");
+});
+
+test("runStop runs the persona's stop command with no arguments and reports success", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "notify-marker-"));
   const marker = join(dir, "called");
-  await writeFile(script, `#!/bin/sh\necho "$1" > "${marker}"\n`);
-  await chmod(script, 0o700);
-  assert.equal(await runDvStop(script), "stopped");
-  assert.equal((await readFile(marker, "utf8")).trim(), "stop");
+  const h = await home("ops-bot", `#!/bin/sh\necho "argc=$#" > "${marker}"\n`);
+  assert.equal(await runStop("ops-bot", h), "stopped");
+  assert.equal((await readFile(marker, "utf8")).trim(), "argc=0");
 });
 
-test("runDvStop reports a missing script", async () => {
-  assert.equal(await runDvStop("/nonexistent/dv"), "missing");
+test("runStop reports a persona without a stop command", async () => {
+  const h = await home("ops-bot", "#!/bin/sh\nexit 0\n");
+  assert.equal(await runStop("other", h), "missing");
 });
 
-test("runDvStop reports a failing script", async () => {
-  const dir = await mkdtemp(join(tmpdir(), "dv-"));
-  const script = join(dir, "dv");
-  await writeFile(script, "#!/bin/sh\nexit 1\n");
-  await chmod(script, 0o700);
-  assert.equal(await runDvStop(script), "failed");
+test("runStop reports a failing stop command", async () => {
+  const h = await home("ops-bot", "#!/bin/sh\nexit 1\n");
+  assert.equal(await runStop("ops-bot", h), "failed");
 });

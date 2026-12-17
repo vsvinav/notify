@@ -1,8 +1,8 @@
 import type { CopilotSession, SessionEvent } from "@github/copilot-sdk";
 import { Bridge } from "./connection.ts";
-import { formContent, formQuestions, object, parseCategoryTag, safeRead, validateReply, type Reply, type Request } from "./protocol.ts";
+import { formContent, formQuestions, object, parseCategoryTag, personaName, safeRead, validateReply, type Reply, type Request } from "./protocol.ts";
 import { scopedOptions, selectedPermissionOption, type ScopedOption } from "./permission-options.ts";
-import { DV_SCRIPT, isStopReply, killSwitch } from "./killswitch.ts";
+import { isStopReply, killSwitch } from "./killswitch.ts";
 
 type Submission = { request: Request; respond: (reply: Reply) => Promise<{ success: boolean }> };
 type Waiting = { submission?: Submission; sending: boolean; completed: boolean };
@@ -138,18 +138,23 @@ export function attachCopilot(session: CopilotSession, bridge: Bridge) {
       const agentInitiated = data.elicitationSource === undefined;
       await offer(data.requestId, async () => {
         const questions = data.mode === "url" ? [] : formQuestions(data.requestedSchema, agentInitiated);
-        const tagged = parseCategoryTag(data.message);
+        const tagged = parseCategoryTag(data.message, bridge.currentPersona);
         return {
           request: { id: data.requestId, kind: questions.length ? "question" : "permission", title: tagged.title, category: tagged.category,
             detail: data.mode === "url" ? `Complete this browser action yourself before approving:\n${data.url ?? "No URL supplied"}` : detail(data.requestedSchema),
             autoEligible: false, questions },
           respond: async reply => {
-            if (reply.decision === "answer" && bridge.currentPersona === "digital-vinav" && isStopReply(reply.answers, questions)) {
-              const result = await killSwitch.run();
-              bridge.output(result === "stopped" ? "\nDigital Vinav stopped by phone reply.\n"
-                : result === "missing" ? `\nSTOP received but ${DV_SCRIPT} is missing.\n`
-                : "\nSTOP received but the kill switch failed; stop it from the Mac.\n");
-              return session.rpc.ui.handlePendingElicitation({ requestId: data.requestId, result: { action: "decline" } });
+            const persona = bridge.currentPersona;
+            if (reply.decision === "answer" && persona && isStopReply(reply.answers, questions)) {
+              const result = await killSwitch.run(persona);
+              if (result === "missing") {
+                // Not a stoppable session: tell the terminal and pass STOP on as an ordinary answer.
+                bridge.output(`\nSTOP received but ${personaName(persona)} has no stop command.\n`);
+              } else {
+                bridge.output(result === "stopped" ? `\n${personaName(persona)} stopped by phone reply.\n`
+                  : "\nSTOP received but the stop command failed; stop it from the Mac.\n");
+                return session.rpc.ui.handlePendingElicitation({ requestId: data.requestId, result: { action: "decline" } });
+              }
             }
             return session.rpc.ui.handlePendingElicitation({
               requestId: data.requestId, result: reply.decision === "deny" ? { action: "decline" } :

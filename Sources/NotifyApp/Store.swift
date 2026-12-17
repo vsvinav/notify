@@ -1170,20 +1170,21 @@ final class Store: ObservableObject {
             return
         }
         if control.action == "kill" {
-            guard session.persona == "digital-vinav" else {
-                connection.completeControl(control, status: "failed", detail: "", error: "Emergency stop is only available for Digital Vinav.")
+            guard session.stoppable, let persona = session.persona else {
+                connection.completeControl(control, status: "failed", detail: "", error: "Emergency stop is not available for this session.")
                 return
             }
+            let name = Persona.displayName(persona)
             do { try connection.workspace.reserve(control, session: session, policy: automation.policy(for: session)) } catch {
                 connection.completeControl(control, status: "failed", detail: "", error: "No control sent: session stale, unsupported, duplicate, or audit unavailable.")
                 return
             }
-            try? record(session: session, action: "\(connection.transport == .internet ? "Internet phone" : "Phone") requested emergency stop of Digital Vinav", automatic: false)
+            try? record(session: session, action: "\(connection.transport == .internet ? "Internet phone" : "Phone") requested emergency stop of \(name)", automatic: false)
             DispatchQueue.global(qos: .userInitiated).async {
-                let result = KillSwitch.stop()
+                let result = KillSwitch.stop(persona: persona)
                 DispatchQueue.main.async {
                     switch result {
-                    case .success: connection.completeControl(control, commandID: control.id, status: "stopped", detail: "Digital Vinav stopped. Run dv start on the Mac to resume.")
+                    case .success: connection.completeControl(control, commandID: control.id, status: "stopped", detail: "\(name) stopped.")
                     case .failure(let error): connection.completeControl(control, status: "failed", detail: "", error: error.localizedDescription)
                     }
                 }
@@ -1213,13 +1214,17 @@ final class Store: ObservableObject {
     }
 
     func emergencyStop(_ session: SessionRecord) {
-        guard session.persona == "digital-vinav" else { return }
-        try? record(session: session, action: "Requested emergency stop of Digital Vinav", automatic: false)
+        guard session.stoppable, let persona = session.persona else {
+            error = "Emergency stop is not available for this session."
+            return
+        }
+        let name = Persona.displayName(persona)
+        try? record(session: session, action: "Requested emergency stop of \(name)", automatic: false)
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            let result = KillSwitch.stop()
+            let result = KillSwitch.stop(persona: persona)
             DispatchQueue.main.async {
                 switch result {
-                case .success: self?.error = "Digital Vinav stopped. Run dv start to resume."
+                case .success: self?.error = "\(name) stopped."
                 case .failure(let failure): self?.error = "Emergency stop failed: \(failure.localizedDescription)"
                 }
             }

@@ -1,5 +1,6 @@
 import { joinSession } from "@github/copilot-sdk/extension";
 import { Bridge } from "./connection.ts";
+import { personaName } from "./protocol.ts";
 import { attachCopilot } from "./attachment.ts";
 import { attachSteering } from "./steering.ts";
 import { ActivityFeed } from "./activity.ts";
@@ -13,7 +14,7 @@ const session = await joinSession({
 const bridge = new Bridge("copilot", process.cwd(), undefined, session.sessionId, false);
 const persona = process.env.NOTIFY_PERSONA;
 if (persona && bridge.setPersona(persona)) {
-  bridge.setTitle(persona === "digital-vinav" ? "Digital Vinav" : persona);
+  bridge.setTitle(personaName(persona));
 }
 const attachment = attachCopilot(session, bridge);
 const activity = new ActivityFeed(entry => bridge.activity(entry));

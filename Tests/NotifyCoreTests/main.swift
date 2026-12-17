@@ -167,18 +167,30 @@ do {
     let legacy = try JSONDecoder().decode(AgentRequest.self, from: Data(plain.utf8))
     check(legacy.isValid && legacy.effectiveCategory == "approval" && legacy.blocksAttention, "Missing category means approval")
 
+    check(Persona.displayName("digital-vinav") == "Digital Vinav" && Persona.displayName("ops-bot") == "Ops Bot"
+          && Persona.displayName("solo") == "Solo" && Persona.displayName("a--b") == "A B", "Display name capitalises each word of the slug")
+
     var personaRegistry = SessionRegistry()
     personaRegistry.register(id: "dv", agent: "copilot", cwd: "")
     personaRegistry.title("dv", text: "Some other title")
-    personaRegistry.persona("dv", value: "digital-vinav")
-    check(personaRegistry.sessions["dv"]?.persona == "digital-vinav", "Persona is stored on the session")
-    check(personaRegistry.sessions["dv"]?.name == "Digital Vinav", "Digital Vinav persona wins over the title")
-    personaRegistry.persona("dv", value: "bad persona!")
-    check(personaRegistry.sessions["dv"]?.persona == "digital-vinav", "Malformed persona is ignored")
-    personaRegistry.persona("dv", value: "Digital-Vinav")
-    check(personaRegistry.sessions["dv"]?.persona == "digital-vinav", "Uppercase persona is ignored")
+    personaRegistry.persona("dv", value: "ops-bot", stopCommandAvailable: { $0 == "ops-bot" })
+    check(personaRegistry.sessions["dv"]?.persona == "ops-bot", "Persona is stored on the session")
+    check(personaRegistry.sessions["dv"]?.name == "Ops Bot", "Persona display name wins over the title")
+    check(personaRegistry.sessions["dv"]?.stoppable == true, "Session is stoppable when the persona has a stop command")
+    personaRegistry.persona("dv", value: "bad persona!", stopCommandAvailable: { _ in true })
+    check(personaRegistry.sessions["dv"]?.persona == "ops-bot", "Malformed persona is ignored")
+    personaRegistry.persona("dv", value: "Ops-Bot", stopCommandAvailable: { _ in true })
+    check(personaRegistry.sessions["dv"]?.persona == "ops-bot", "Uppercase persona is ignored")
     personaRegistry.register(id: "dv", agent: "copilot", cwd: "")
-    check(personaRegistry.sessions["dv"]?.persona == "digital-vinav", "Persona survives a reconnect")
+    check(personaRegistry.sessions["dv"]?.persona == "ops-bot" && personaRegistry.sessions["dv"]?.stoppable == true, "Persona and stoppable survive a reconnect")
+    personaRegistry.register(id: "plain", agent: "copilot", cwd: "")
+    personaRegistry.persona("plain", value: "other-helper", stopCommandAvailable: { _ in false })
+    check(personaRegistry.sessions["plain"]?.stoppable == false, "Session without a stop command is not stoppable")
+    var personaWorkspace = MobileWorkspace()
+    let personaRows = (try JSONSerialization.jsonObject(with: personaWorkspace.overview(
+        sessions: [personaRegistry.sessions["dv"]!, personaRegistry.sessions["plain"]!], colors: [:])) as! [String: Any])["sessions"] as! [[String: Any]]
+    check(personaRows[0]["stoppable"] as? Bool == true && personaRows[0]["name"] as? String == "Ops Bot"
+          && personaRows[1]["stoppable"] as? Bool == false, "Overview tells the phone which sessions are stoppable")
 }
 
 var replies = ReplyWorkspace()
@@ -1240,22 +1252,27 @@ do {
 do {
     let dir = FileManager.default.temporaryDirectory.appendingPathComponent("notify-kill-" + UUID().uuidString)
     try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-    let script = dir.appendingPathComponent("dv"), marker = dir.appendingPathComponent("called")
-    try Data("#!/bin/sh\necho \"$1\" > \"\(marker.path)\"\n".utf8).write(to: script)
-    try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: script.path)
-    KillSwitch.script = script
-    if case .failure(let error) = KillSwitch.stop() { preconditionFailure("stop must succeed: \(error)") }
+    KillSwitch.personasDirectory = dir
+    let marker = dir.appendingPathComponent("called")
+    let command = KillSwitch.command(persona: "ops-bot")
+    check(command.path == dir.appendingPathComponent("ops-bot/stop").path, "Stop command lives at personas/<slug>/stop")
+    check(!KillSwitch.isAvailable(persona: "ops-bot"), "Persona without a stop file is not stoppable")
+    try FileManager.default.createDirectory(at: command.deletingLastPathComponent(), withIntermediateDirectories: true)
+    try Data("#!/bin/sh\necho \"argc=$#\" > \"\(marker.path)\"\n".utf8).write(to: command)
+    check(!KillSwitch.isAvailable(persona: "ops-bot"), "Persona with a non-executable stop file is not stoppable")
+    try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: command.path)
+    check(KillSwitch.isAvailable(persona: "ops-bot"), "Persona with an executable stop file is stoppable")
+    if case .failure(let error) = KillSwitch.stop(persona: "ops-bot") { preconditionFailure("stop must succeed: \(error)") }
     let called = try String(contentsOf: marker, encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines)
-    check(called == "stop", "dv is called with stop")
-    KillSwitch.script = dir.appendingPathComponent("missing")
-    if case .success = KillSwitch.stop() { preconditionFailure("missing script must fail") }
-    let slow = dir.appendingPathComponent("slow")
+    check(called == "argc=0", "stop command is run with no arguments")
+    if case .success = KillSwitch.stop(persona: "missing") { preconditionFailure("missing stop command must fail") }
+    let slowDir = dir.appendingPathComponent("slow-bot"), slow = slowDir.appendingPathComponent("stop")
+    try FileManager.default.createDirectory(at: slowDir, withIntermediateDirectories: true)
     try Data("#!/bin/sh\nsleep 5\n".utf8).write(to: slow)
     try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: slow.path)
-    KillSwitch.script = slow
     let started = Date()
-    guard case .failure(let timeout) = KillSwitch.stop(timeout: 1) else { preconditionFailure("hung script must fail") }
-    check(timeout.localizedDescription.contains("timed out") && Date().timeIntervalSince(started) < 4, "hung dv stop is bounded by the timeout")
+    guard case .failure(let timeout) = KillSwitch.stop(persona: "slow-bot", timeout: 1) else { preconditionFailure("hung command must fail") }
+    check(timeout.localizedDescription.contains("timed out") && Date().timeIntervalSince(started) < 4, "hung stop command is bounded by the timeout")
     let kill = try JSONDecoder().decode(MobileControl.self, from: Data(#"{"id":"11111111-1111-4111-8111-111111111111","sessionID":"s1","ticket":"g1","action":"kill","text":""}"#.utf8))
     check(kill.isValid && kill.successStatuses == ["stopped"], "kill with empty text is valid and acknowledges stopped")
     let killWithText = try JSONDecoder().decode(MobileControl.self, from: Data(#"{"id":"11111111-1111-4111-8111-111111111111","sessionID":"s1","ticket":"g1","action":"kill","text":"x"}"#.utf8))

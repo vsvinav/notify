@@ -138,17 +138,28 @@ test("Copilot Other answers retain text for boolean and numeric presentation fie
   assert.throws(() => formContent(schema, { enabled: ["Yes"], count: ["3"] }), /Invalid number/);
 });
 
-test("parseCategoryTag strips a leading [dv:<category>] tag", async () => {
-  const { parseCategoryTag } = await load();
-  assert.deepEqual(parseCategoryTag("[dv:digest] Your digest"), { category: "digest", title: "Your digest" });
-  assert.deepEqual(parseCategoryTag("[dv:urgent]\nMeeting in 10 min"), { category: "urgent", title: "Meeting in 10 min" });
-  assert.deepEqual(parseCategoryTag("[dv:info] FYI"), { category: "info", title: "FYI" });
-  assert.deepEqual(parseCategoryTag("[dv:approval] Commit?"), { category: "approval", title: "Commit?" });
+test("personaName capitalises each word of the slug", async () => {
+  const { personaName } = await load();
+  assert.equal(personaName("digital-vinav"), "Digital Vinav");
+  assert.equal(personaName("ops-bot"), "Ops Bot");
+  assert.equal(personaName("solo"), "Solo");
+  assert.equal(personaName("a--b"), "A B");
 });
 
-test("parseCategoryTag leaves untagged or unknown tags alone", async () => {
+test("parseCategoryTag strips a leading [<persona>:<category>] tag", async () => {
   const { parseCategoryTag } = await load();
-  assert.deepEqual(parseCategoryTag("Plain title"), { category: "approval", title: "Plain title" });
-  assert.deepEqual(parseCategoryTag("[dv:bogus] x"), { category: "approval", title: "[dv:bogus] x" });
-  assert.deepEqual(parseCategoryTag("[dv:digest]"), { category: "digest", title: "Digital Vinav" });
+  assert.deepEqual(parseCategoryTag("[ops-bot:digest] Your digest", "ops-bot"), { category: "digest", title: "Your digest" });
+  assert.deepEqual(parseCategoryTag("[ops-bot:urgent]\nMeeting in 10 min", "ops-bot"), { category: "urgent", title: "Meeting in 10 min" });
+  assert.deepEqual(parseCategoryTag("[ops-bot:info] FYI", "ops-bot"), { category: "info", title: "FYI" });
+  assert.deepEqual(parseCategoryTag("[ops-bot:approval] Commit?", "ops-bot"), { category: "approval", title: "Commit?" });
+  assert.deepEqual(parseCategoryTag("[ops-bot:digest]", "ops-bot"), { category: "digest", title: "Ops Bot" });
+});
+
+test("parseCategoryTag leaves untagged, mismatched or unknown tags alone", async () => {
+  const { parseCategoryTag } = await load();
+  assert.deepEqual(parseCategoryTag("Plain title", "ops-bot"), { category: "approval", title: "Plain title" });
+  assert.deepEqual(parseCategoryTag("[ops-bot:bogus] x", "ops-bot"), { category: "approval", title: "[ops-bot:bogus] x" });
+  assert.deepEqual(parseCategoryTag("[other:digest] x", "ops-bot"), { category: "approval", title: "[other:digest] x" });
+  assert.deepEqual(parseCategoryTag("[ops-bot:digest] x"), { category: "approval", title: "[ops-bot:digest] x" });
+  assert.deepEqual(parseCategoryTag("[ops-bot:digest] x", undefined), { category: "approval", title: "[ops-bot:digest] x" });
 });

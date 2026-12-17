@@ -122,9 +122,9 @@ test("setTitle includes persona only when a valid persona is set", () => {
   (bridge as any).send = (packet: unknown) => sent.push(packet);
   bridge.setTitle("Plain");
   assert.equal(sent.at(-1).persona, undefined);
-  bridge.setPersona("digital-vinav");
-  bridge.setTitle("Digital Vinav");
-  assert.deepEqual(sent.at(-1), { type: "metadata", title: "Digital Vinav", sourceSessionID: "fixture", persona: "digital-vinav" });
+  bridge.setPersona("ops-bot");
+  bridge.setTitle("Ops Bot");
+  assert.deepEqual(sent.at(-1), { type: "metadata", title: "Ops Bot", sourceSessionID: "fixture", persona: "ops-bot" });
   bridge.setPersona("Bad Persona!");
   bridge.setTitle("x");
   assert.equal(sent.at(-1).persona, undefined);

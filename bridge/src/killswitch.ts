@@ -3,7 +3,10 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import type { Question } from "./protocol.ts";
 
-export const DV_SCRIPT = join(homedir(), ".copilot", "dv", "bin", "dv");
+/// A persona declares its stop command by placing an executable at this path. Run with no arguments.
+export function stopCommandPath(persona: string, home = homedir()): string {
+  return join(home, "Library", "Application Support", "Notify", "personas", persona, "stop");
+}
 
 const isStop = (value: string) => value.trim().toUpperCase() === "STOP";
 
@@ -17,14 +20,14 @@ export function isStopReply(answers: Record<string, string[]> | undefined, quest
 
 export type StopResult = "stopped" | "missing" | "failed";
 
-export function runDvStop(script = DV_SCRIPT): Promise<StopResult> {
+export function runStop(persona: string, home?: string): Promise<StopResult> {
   return new Promise(resolve => {
-    execFile(script, ["stop"], { timeout: 10_000 }, error => {
+    execFile(stopCommandPath(persona, home), [], { timeout: 10_000 }, error => {
       if (!error) resolve("stopped");
       else resolve((error as NodeJS.ErrnoException).code === "ENOENT" ? "missing" : "failed");
     });
   });
 }
 
-// Indirection so tests can stub the kill switch without touching the real script.
-export const killSwitch = { run: runDvStop };
+// Indirection so tests can stub the kill switch without touching the real command.
+export const killSwitch = { run: runStop };

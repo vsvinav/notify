@@ -33,11 +33,17 @@ export interface PermissionOption {
 export const CATEGORIES = ["approval", "urgent", "digest", "info"] as const;
 export type Category = typeof CATEGORIES[number];
 
-export function parseCategoryTag(title: string): { category: Category; title: string } {
-  const match = /^\[dv:([a-z]+)\]\s*/.exec(title);
-  if (!match || !(CATEGORIES as readonly string[]).includes(match[1])) return { category: "approval", title };
+/// "ops-bot" -> "Ops Bot": each dash-separated word capitalised.
+export function personaName(slug: string): string {
+  return slug.split("-").filter(Boolean).map(word => word[0].toUpperCase() + word.slice(1)).join(" ");
+}
+
+export function parseCategoryTag(title: string, persona?: string): { category: Category; title: string } {
+  if (!persona) return { category: "approval", title };
+  const match = /^\[([a-z-]{1,32}):([a-z]+)\]\s*/.exec(title);
+  if (!match || match[1] !== persona || !(CATEGORIES as readonly string[]).includes(match[2])) return { category: "approval", title };
   const rest = title.slice(match[0].length).trim();
-  return { category: match[1] as Category, title: rest || "Digital Vinav" };
+  return { category: match[2] as Category, title: rest || personaName(persona) };
 }
 
 export interface Reply {

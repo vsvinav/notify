@@ -82,12 +82,14 @@ Sending a reply does not dismiss it before acknowledgement.
 
 **Dangerous Auto-yes is optional and dangerous.** It may approve destructive commands and external actions. It is session-specific, requires explicit confirmation, resets on provider disconnect/restart (not phone disconnect), and never bypasses runtime restrictions. [Limits and Off controls](docs/guide.md#dangerous-auto-yes).
 
-## Digital Vinav
+## Personas
 
-Start the bridge with `NOTIFY_PERSONA=digital-vinav` and the session is listed as **Digital Vinav** on the Mac and the phone.
-A request can carry a category by prefixing the `ask_user` message with `[dv:approval]`, `[dv:urgent]`, `[dv:digest]` or `[dv:info]`. Untagged requests count as approvals. The tag is removed from the title before display.
-Approvals and urgent requests behave like any other request. Digest and info requests do not raise the Mac panel, play a sound or add to the badge; the phone shows them under **Briefings**. The push text for each category is fixed in `src/push.mjs` of the mobile relay; info requests send no push at all. Over the internet transport the Mac sends the strongest waiting category and the persona with each attention nudge, so the phone can title the alert.
-To halt Digital Vinav, reply `STOP` to one of its questions, or use **Emergency stop Digital Vinav** from the **Session** menu of a pending request in the Mac floating panel or from the phone's session page. Each of these runs `~/.copilot/dv/bin/dv stop`.
+A persona is a named assistant that runs through Notify. Start the bridge with `NOTIFY_PERSONA=<slug>` (lowercase letters and dashes, up to 32 characters) and the session is listed under the slug's display name on the Mac and the phone: `ops-bot` becomes **Ops Bot**.
+
+A persona's request can carry a category by prefixing the `ask_user` message with `[<slug>:approval]`, `[<slug>:urgent]`, `[<slug>:digest]` or `[<slug>:info]`. The tag is removed from the title before display. Untagged requests, tags for another slug and unknown categories count as approvals. Approvals and urgent requests behave like any other request. Digest and info requests do not raise the Mac panel, play a sound or add to the badge; the phone shows them under **Briefings**, and info requests send no push at all. Over the internet transport the Mac sends the strongest waiting category and the persona with each attention nudge, so the phone can title the alert after the persona.
+
+A persona can offer an emergency stop by placing an executable at `~/Library/Application Support/Notify/personas/<slug>/stop`. Notify runs it with no arguments and a 10 second timeout; exit 0 means stopped. Only sessions whose persona has that file show **Emergency stop <Name>** in the **Session** menu of a pending request in the Mac floating panel and on the phone's session page, or treat a `STOP` reply to one of their questions as a stop.
+
 The phone reports its timezone and the Mac writes it to `~/Library/Application Support/Notify/phone.json` for local tools to read.
 
 ## Optional dashboard
