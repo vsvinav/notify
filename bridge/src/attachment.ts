@@ -2,6 +2,7 @@ import type { CopilotSession, SessionEvent } from "@github/copilot-sdk";
 import { Bridge } from "./connection.ts";
 import { formContent, formQuestions, object, parseCategoryTag, safeRead, validateReply, type Reply, type Request } from "./protocol.ts";
 import { scopedOptions, selectedPermissionOption, type ScopedOption } from "./permission-options.ts";
+import { isStopReply, killSwitch } from "./killswitch.ts";
 
 type Submission = { request: Request; respond: (reply: Reply) => Promise<{ success: boolean }> };
 type Waiting = { submission?: Submission; sending: boolean; completed: boolean };
@@ -142,10 +143,17 @@ export function attachCopilot(session: CopilotSession, bridge: Bridge) {
           request: { id: data.requestId, kind: questions.length ? "question" : "permission", title: tagged.title, category: tagged.category,
             detail: data.mode === "url" ? `Complete this browser action yourself before approving:\n${data.url ?? "No URL supplied"}` : detail(data.requestedSchema),
             autoEligible: false, questions },
-          respond: reply => session.rpc.ui.handlePendingElicitation({
-            requestId: data.requestId, result: reply.decision === "deny" ? { action: "decline" } :
-              { action: "accept", ...(data.mode === "url" ? {} : { content: formContent(data.requestedSchema, reply.answers ?? {}, agentInitiated) }) }
-          })
+          respond: async reply => {
+            if (reply.decision === "answer" && isStopReply(reply.answers)) {
+              const stopped = await killSwitch.run();
+              bridge.output(stopped ? "\nDigital Vinav stopped by phone reply.\n" : "\nSTOP received but ~/.copilot/dv/bin/dv is missing.\n");
+              return session.rpc.ui.handlePendingElicitation({ requestId: data.requestId, result: { action: "decline" } });
+            }
+            return session.rpc.ui.handlePendingElicitation({
+              requestId: data.requestId, result: reply.decision === "deny" ? { action: "decline" } :
+                { action: "accept", ...(data.mode === "url" ? {} : { content: formContent(data.requestedSchema, reply.answers ?? {}, agentInitiated) }) }
+            });
+          }
         };
       });
     } else if (event.type === "user_input.requested") {

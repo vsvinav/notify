@@ -302,3 +302,27 @@ test("untagged elicitation defaults to approval", async () => {
   assert.equal(h.bridge.pending.requests.at(-1).category, "approval");
   h.attachment.stop();
 });
+
+test("a STOP answer runs the kill switch and declines the elicitation", async () => {
+  const { killSwitch } = await import("../dist/killswitch.js");
+  const original = killSwitch.run;
+  let runs = 0;
+  killSwitch.run = async () => { runs++; return true; };
+  try {
+    const calls = [];
+    const h = harness(async call => { calls.push(call); return { success: true }; });
+    const output = [];
+    h.bridge.output = text => output.push(text);
+    h.emit(question("s1"));
+    await tick();
+    assert.equal(await h.bridge.onReply({ requestID: "s1", decision: "answer", answers: { choice: ["STOP"] } }), true);
+    assert.equal(runs, 1);
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].requestId, "s1");
+    assert.equal(calls[0].result.action, "decline");
+    assert.deepEqual(output, ["\nDigital Vinav stopped by phone reply.\n"]);
+    h.attachment.stop();
+  } finally {
+    killSwitch.run = original;
+  }
+});
