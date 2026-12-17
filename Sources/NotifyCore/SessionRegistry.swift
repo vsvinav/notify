@@ -110,8 +110,7 @@ public struct SessionRegistry {
     }
     /// Accepts a short slug such as "digital-vinav"; anything else is dropped.
     public mutating func persona(_ id: String, value: String) {
-        guard !value.isEmpty, value.count <= 32,
-              value.unicodeScalars.allSatisfy({ CharacterSet.letters.contains($0) || $0 == "-" }) else { return }
+        guard value.range(of: "^[a-z-]{1,32}$", options: .regularExpression) != nil else { return }
         sessions[id]?.persona = value
     }
     public mutating func title(_ id: String, text: String, sourceSessionID: String? = nil) {

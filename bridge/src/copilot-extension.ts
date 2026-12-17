@@ -12,8 +12,7 @@ const session = await joinSession({
 });
 const bridge = new Bridge("copilot", process.cwd(), undefined, session.sessionId, false);
 const persona = process.env.NOTIFY_PERSONA;
-if (persona) {
-  bridge.setPersona(persona);
+if (persona && bridge.setPersona(persona)) {
   bridge.setTitle(persona === "digital-vinav" ? "Digital Vinav" : persona);
 }
 const attachment = attachCopilot(session, bridge);

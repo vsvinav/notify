@@ -173,6 +173,8 @@ do {
     check(personaRegistry.sessions["dv"]?.name == "Digital Vinav", "Digital Vinav persona wins over the title")
     personaRegistry.persona("dv", value: "bad persona!")
     check(personaRegistry.sessions["dv"]?.persona == "digital-vinav", "Malformed persona is ignored")
+    personaRegistry.persona("dv", value: "Digital-Vinav")
+    check(personaRegistry.sessions["dv"]?.persona == "digital-vinav", "Uppercase persona is ignored")
     personaRegistry.register(id: "dv", agent: "copilot", cwd: "")
     check(personaRegistry.sessions["dv"]?.persona == "digital-vinav", "Persona survives a reconnect")
 }

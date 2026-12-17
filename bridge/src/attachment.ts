@@ -144,7 +144,7 @@ export function attachCopilot(session: CopilotSession, bridge: Bridge) {
             detail: data.mode === "url" ? `Complete this browser action yourself before approving:\n${data.url ?? "No URL supplied"}` : detail(data.requestedSchema),
             autoEligible: false, questions },
           respond: async reply => {
-            if (reply.decision === "answer" && bridge.currentPersona !== undefined && isStopReply(reply.answers, questions)) {
+            if (reply.decision === "answer" && bridge.currentPersona === "digital-vinav" && isStopReply(reply.answers, questions)) {
               const result = await killSwitch.run();
               bridge.output(result === "stopped" ? "\nDigital Vinav stopped by phone reply.\n"
                 : result === "missing" ? `\nSTOP received but ${DV_SCRIPT} is missing.\n`

@@ -65,6 +65,8 @@ public struct SteeringWorkspace {
     }
     public func unavailableReason(session: SessionRecord, agentID: String?, action: String = "queue") -> String? {
         guard session.connected else { return "Reconnect this session to send messages." }
+        // Emergency stop runs the dv script outside the terminal, so it needs no steering capability.
+        if action == "kill" { return nil }
         if action == "send" && (agentID != nil || session.agent != "copilot" || !session.canSteer || !session.canSendImmediately) {
             return "Immediate Send requires the updated main-agent Notify extension. Reload it explicitly or choose Queue."
         }

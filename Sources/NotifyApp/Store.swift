@@ -1170,6 +1170,10 @@ final class Store: ObservableObject {
                 connection.completeControl(control, status: "failed", detail: "", error: "Emergency stop is only available for Digital Vinav.")
                 return
             }
+            do { try connection.workspace.reserve(control, session: session, policy: automation.policy(for: session)) } catch {
+                connection.completeControl(control, status: "failed", detail: "", error: "No control sent: session stale, unsupported, duplicate, or audit unavailable.")
+                return
+            }
             try? record(session: session, action: "\(connection.transport == .internet ? "Internet phone" : "Phone") requested emergency stop of Digital Vinav", automatic: false)
             DispatchQueue.global(qos: .userInitiated).async {
                 let result = KillSwitch.stop()

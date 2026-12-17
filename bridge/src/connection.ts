@@ -173,8 +173,9 @@ export class Bridge {
   get currentPersona(): string | undefined {
     return this.persona;
   }
-  setPersona(persona: string | undefined): void {
+  setPersona(persona: string | undefined): boolean {
     this.persona = persona && /^[a-z-]{1,32}$/.test(persona) ? persona : undefined;
+    return this.persona !== undefined;
   }
   private personaField(): { persona?: string } {
     return this.persona ? { persona: this.persona } : {};

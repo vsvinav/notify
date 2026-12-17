@@ -334,6 +334,24 @@ test("a STOP answer from the Digital Vinav session runs the kill switch and decl
   }
 });
 
+test("a STOP answer from another persona is delivered as a normal answer", async () => {
+  const stub = await stubKillSwitch("stopped");
+  try {
+    const calls = [];
+    const h = harness(async call => { calls.push(call); return { success: true }; });
+    h.bridge.setPersona("other-helper");
+    h.emit(question("s3"));
+    await tick();
+    assert.equal(await h.bridge.onReply({ requestID: "s3", decision: "answer", answers: { choice: ["STOP"] } }), true);
+    assert.equal(stub.runs, 0);
+    assert.equal(calls[0].result.action, "accept");
+    assert.deepEqual(calls[0].result.content, { choice: "STOP" });
+    h.attachment.stop();
+  } finally {
+    stub.restore();
+  }
+});
+
 test("a STOP answer without a persona is delivered as a normal answer", async () => {
   const stub = await stubKillSwitch("stopped");
   try {
