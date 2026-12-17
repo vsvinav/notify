@@ -230,7 +230,7 @@ final class MobileConnection: ObservableObject {
         transport == .internet && !enabled && process == nil && retiringProcesses.isEmpty
     }
     var snapshot: (() -> [MobileItem])?
-    var attentionSnapshot: (() -> Set<String>)?
+    var attentionSnapshot: (() -> [String: MobileAttentionSignal])?
     var canonicalAttentionSnapshot: (() -> MobileAttention?)?
     var onReply: ((MobileReply) -> Void)?
     var onControl: ((MobileControl) -> Void)?
@@ -512,9 +512,12 @@ final class MobileConnection: ObservableObject {
     func publish(heartbeat: Bool = false) {
         if transport == .internet, enabled, !sleeping, process?.isRunning == true,
            let waiting = attentionSnapshot?() {
-            let changed = !waiting.subtracting(waitingAttention).isEmpty
-            waitingAttention = waiting
-            send(["type": "attention", "waiting": !waiting.isEmpty, "changed": changed])
+            let keys = Set(waiting.keys)
+            let fresh = keys.subtracting(waitingAttention)
+            waitingAttention = keys
+            var message: [String: Any] = ["type": "attention", "waiting": !keys.isEmpty, "changed": !fresh.isEmpty]
+            if let signal = MobileAttentionSignal.top(of: fresh.compactMap { waiting[$0] }) { signal.write(into: &message) }
+            send(message)
         }
         guard canReceiveCommands else {
             if heartbeat, transport == .internet { send(["type": "heartbeat"]) }

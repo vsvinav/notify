@@ -182,10 +182,14 @@ final class Store: ObservableObject {
         for connection in [mobile, internet] {
             connection.canonicalAttentionSnapshot = { [weak self] in self?.phoneAttentionSnapshot() }
             connection.attentionSnapshot = { [weak self] in
-                guard let self else { return [] }
-                return Set(self.pending.filter {
-                    !self.automaticallySending.contains($0.request.id) && !self.sending.contains($0.request.id)
-                }.map { $0.session.id + "\0" + $0.request.id })
+                guard let self else { return [:] }
+                var waiting: [String: MobileAttentionSignal] = [:]
+                for item in self.pending where !self.automaticallySending.contains(item.request.id) && !self.sending.contains(item.request.id) {
+                    let signal = MobileAttentionSignal(category: item.request.effectiveCategory, persona: item.session.persona)
+                    guard signal.alerts else { continue }
+                    waiting[item.session.id + "\0" + item.request.id] = signal
+                }
+                return waiting
             }
             connection.snapshot = { [weak self, weak connection] in
                 guard let self, let connection else { return [] }

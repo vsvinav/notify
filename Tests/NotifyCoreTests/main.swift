@@ -65,6 +65,8 @@ func check(_ condition: @autoclosure () -> Bool, _ message: String) {
     precondition(condition(), message)
 }
 
+attentionSignalChecks()
+
 var framer = LineFramer(limit: 32)
 let partial = try framer.append(Data("{\"x\":".utf8))
 check(partial.isEmpty, "Partial frames must not decode")
