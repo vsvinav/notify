@@ -86,7 +86,7 @@ Sending a reply does not dismiss it before acknowledgement.
 
 Start the bridge with `NOTIFY_PERSONA=digital-vinav` and the session is listed as **Digital Vinav** on the Mac and the phone.
 A request can carry a category by prefixing the `ask_user` message with `[dv:approval]`, `[dv:urgent]`, `[dv:digest]` or `[dv:info]`. Untagged requests count as approvals. The tag is removed from the title before display.
-Approvals and urgent requests behave like any other request. Digest and info requests do not raise the Mac panel, play a sound or add to the badge; the phone shows them under **Briefings**. The push text for each category is fixed in `src/push.mjs` of the mobile relay; info requests send no push at all.
+Approvals and urgent requests behave like any other request. Digest and info requests do not raise the Mac panel, play a sound or add to the badge; the phone shows them under **Briefings**. The push text for each category is fixed in `src/push.mjs` of the mobile relay; info requests send no push at all. Over the internet transport the Mac sends the strongest waiting category and the persona with each attention nudge, so the phone can title the alert.
 To halt Digital Vinav, reply `STOP` to one of its questions, or use **Emergency stop Digital Vinav** from the **Session** menu of a pending request in the Mac floating panel or from the phone's session page. Each of these runs `~/.copilot/dv/bin/dv stop`.
 The phone reports its timezone and the Mac writes it to `~/Library/Application Support/Notify/phone.json` for local tools to read.
 
