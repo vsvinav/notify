@@ -90,7 +90,7 @@ public struct MobileControl: Decodable {
         case "create_subagent": return ["created"]
         case "remove_subagent": return ["removed"]
         case "stop_idle_subagents": return ["cleaned"]
-        case "stop": return ["stopped"]
+        case "stop", "kill": return ["stopped"]
         case "dangerous_auto_yes": return ["applied"]
         case "send": return ["submitted", "received"]
         default: return ["queued", "received"]
@@ -139,13 +139,13 @@ public struct MobileControl: Decodable {
         (isPolicy ? enabled != nil && policyTicket.map { !$0.isEmpty && $0.count <= 256 } == true && agentID == nil &&
             offTicket.map { UUID(uuidString: $0) != nil && $0.dropFirst(14).first == "8" } == true &&
             (isPolicyOff ? isOffID && offTicket?.lowercased() == id.lowercased() : !isOffID) :
-            (["send", "queue", "interrupt", "stop"].contains(action) || isManagement) && enabled == nil && policyTicket == nil && offTicket == nil) &&
-        (action != "send" || agentID == nil) &&
+            (["send", "queue", "interrupt", "stop", "kill"].contains(action) || isManagement) && enabled == nil && policyTicket == nil && offTicket == nil) &&
+        (!["send", "kill"].contains(action) || agentID == nil) &&
         (isManagement ? id.dropFirst(14).first == "4" && managementTicket.map { !$0.isEmpty && $0.utf16.count <= 256 } == true &&
             (action == "create_subagent" ? creation?.isValid == true && agentID == nil : creation == nil &&
                 (action == "remove_subagent" ? agentID != nil : agentID == nil)) : managementTicket == nil && creation == nil) &&
         (isPolicyOff || !isOffID) &&
-        text.utf16.count <= 16000 && (action == "stop" || isPolicy || isManagement ? text.isEmpty : !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) &&
+        text.utf16.count <= 16000 && (action == "stop" || action == "kill" || isPolicy || isManagement ? text.isEmpty : !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) &&
         (agentID.map { !$0.isEmpty && $0.count <= 128 } ?? true)
     }
 }
@@ -257,6 +257,7 @@ public struct MobileWorkspace {
             let dangerousAutoYes: MobileAutomationPolicy?
             let managementTicket: String; let subagentTypes: [String]; let subagentModels: [String]
             let sessionActions: MobileSessionActions?
+            let persona: String?
         }
         struct Snapshot: Encodable {
             let type = "workspace"
@@ -284,7 +285,7 @@ public struct MobileWorkspace {
                     subagentCleanup: session.connected && session.agent == "copilot" && session.canCleanupIdleSubagents),
                 runningCount: session.team?.runningCount ?? 0, idleCount: session.team?.idleCount ?? 0, dangerousAutoYes: policies[session.id],
                 managementTicket: managementTicket(for: session), subagentTypes: session.subagentTypes, subagentModels: session.subagentModels,
-                sessionActions: sessionActions[session.id])
+                sessionActions: sessionActions[session.id], persona: session.persona)
         }, total: sessions.count, truncated: sessions.count > 256)
         while true {
             let data = try Self.encoder().encode(snapshot)

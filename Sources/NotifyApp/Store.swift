@@ -1165,6 +1165,18 @@ final class Store: ObservableObject {
             sessionActionFromPhone(control, session: session, connection: connection)
             return
         }
+        if control.action == "kill" {
+            guard session.persona == "digital-vinav" else {
+                connection.completeControl(control, status: "failed", detail: "", error: "Emergency stop is only available for Digital Vinav.")
+                return
+            }
+            try? record(session: session, action: "\(connection.transport == .internet ? "Internet phone" : "Phone") requested emergency stop of Digital Vinav", automatic: false)
+            switch KillSwitch.stop() {
+            case .success: connection.completeControl(control, commandID: control.id, status: "stopped", detail: "Digital Vinav stopped. Run dv start on the Mac to resume.")
+            case .failure(let error): connection.completeControl(control, status: "failed", detail: "", error: error.localizedDescription)
+            }
+            return
+        }
         do {
             try connection.workspace.reserve(control, session: session, policy: automation.policy(for: session))
             if control.isPolicy {
@@ -1184,6 +1196,15 @@ final class Store: ObservableObject {
             phoneControls[commandID] = (control, connection)
         } catch {
             connection.completeControl(control, status: "failed", detail: "", error: "No control sent: session stale, unsupported, duplicate, or audit unavailable.")
+        }
+    }
+
+    func emergencyStop(_ session: SessionRecord) {
+        guard session.persona == "digital-vinav" else { return }
+        try? record(session: session, action: "Requested emergency stop of Digital Vinav", automatic: false)
+        switch KillSwitch.stop() {
+        case .success: error = "Digital Vinav stopped. Run dv start to resume."
+        case .failure(let failure): error = "Emergency stop failed: \(failure.localizedDescription)"
         }
     }
 

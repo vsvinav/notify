@@ -1232,3 +1232,22 @@ do {
     check(json?["timezone"] == "Asia/Kolkata" && json?["updatedAt"] == "1970-01-01T00:00:00Z", "phone.json holds the zone and time")
     try FileManager.default.removeItem(at: dir)
 }
+
+do {
+    let dir = FileManager.default.temporaryDirectory.appendingPathComponent("notify-kill-" + UUID().uuidString)
+    try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+    let script = dir.appendingPathComponent("dv"), marker = dir.appendingPathComponent("called")
+    try Data("#!/bin/sh\necho \"$1\" > \"\(marker.path)\"\n".utf8).write(to: script)
+    try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: script.path)
+    KillSwitch.script = script
+    if case .failure(let error) = KillSwitch.stop() { preconditionFailure("stop must succeed: \(error)") }
+    let called = try String(contentsOf: marker, encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines)
+    check(called == "stop", "dv is called with stop")
+    KillSwitch.script = dir.appendingPathComponent("missing")
+    if case .success = KillSwitch.stop() { preconditionFailure("missing script must fail") }
+    let kill = try JSONDecoder().decode(MobileControl.self, from: Data(#"{"id":"11111111-1111-4111-8111-111111111111","sessionID":"s1","ticket":"g1","action":"kill","text":""}"#.utf8))
+    check(kill.isValid && kill.successStatuses == ["stopped"], "kill with empty text is valid and acknowledges stopped")
+    let killWithText = try JSONDecoder().decode(MobileControl.self, from: Data(#"{"id":"11111111-1111-4111-8111-111111111111","sessionID":"s1","ticket":"g1","action":"kill","text":"x"}"#.utf8))
+    check(!killWithText.isValid, "kill with text is invalid")
+    try FileManager.default.removeItem(at: dir)
+}
