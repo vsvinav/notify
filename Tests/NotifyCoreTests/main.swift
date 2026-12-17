@@ -1223,3 +1223,12 @@ do {
     check(AgentSetup.claudeHooksInstalled(installedSnapshot),
           "Native setup must recognize the exact command installed by the shared CLI")
 }
+
+do {
+    let dir = FileManager.default.temporaryDirectory.appendingPathComponent("notify-phone-" + UUID().uuidString)
+    PhoneState.file = dir.appendingPathComponent("phone.json")
+    PhoneState.write(timezone: "Asia/Kolkata", now: Date(timeIntervalSince1970: 0))
+    let json = try JSONSerialization.jsonObject(with: Data(contentsOf: PhoneState.file)) as? [String: String]
+    check(json?["timezone"] == "Asia/Kolkata" && json?["updatedAt"] == "1970-01-01T00:00:00Z", "phone.json holds the zone and time")
+    try FileManager.default.removeItem(at: dir)
+}

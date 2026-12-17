@@ -79,6 +79,7 @@ struct MobileDevice: Decodable, Identifiable {
     let pushEnabled: Bool
     let publicKey: String?
     let remembered: RememberedAuthorization?
+    let timezone: String?
 }
 
 struct MobileStatus: Decodable {
@@ -89,6 +90,7 @@ struct MobileStatus: Decodable {
     let devices: [MobileDevice]
     let pendingPairingIDs: [String]
     let pushMessage: String?
+    let phoneTimezone: String?
 }
 
 struct MobilePairing: Identifiable, Equatable {
@@ -673,6 +675,9 @@ final class MobileConnection: ObservableObject {
                       URL(string: status.setupURL)?.scheme == "http" else { throw ProtocolError.invalid }
                 let first = self.status == nil
                 self.status = status
+                if let zone = status.phoneTimezone, zone.count <= 64, zone.allSatisfy({ $0.isLetter || $0.isNumber || "/_+-".contains($0) }) {
+                    PhoneState.write(timezone: zone)
+                }
                 pairings.removeAll { !status.pendingPairingIDs.contains($0.id) }
                 starting = false
                 if first { publish() }
