@@ -303,26 +303,93 @@ test("untagged elicitation defaults to approval", async () => {
   h.attachment.stop();
 });
 
-test("a STOP answer runs the kill switch and declines the elicitation", async () => {
-  const { killSwitch } = await import("../dist/killswitch.js");
-  const original = killSwitch.run;
-  let runs = 0;
-  killSwitch.run = async () => { runs++; return true; };
+function stubKillSwitch(result) {
+  return import("../dist/killswitch.js").then(({ killSwitch }) => {
+    const original = killSwitch.run;
+    const state = { runs: 0, restore: () => { killSwitch.run = original; } };
+    killSwitch.run = async () => { state.runs++; return result; };
+    return state;
+  });
+}
+
+test("a STOP answer from the Digital Vinav session runs the kill switch and declines the elicitation", async () => {
+  const stub = await stubKillSwitch("stopped");
   try {
     const calls = [];
     const h = harness(async call => { calls.push(call); return { success: true }; });
+    h.bridge.setPersona("digital-vinav");
     const output = [];
     h.bridge.output = text => output.push(text);
     h.emit(question("s1"));
     await tick();
     assert.equal(await h.bridge.onReply({ requestID: "s1", decision: "answer", answers: { choice: ["STOP"] } }), true);
-    assert.equal(runs, 1);
+    assert.equal(stub.runs, 1);
     assert.equal(calls.length, 1);
     assert.equal(calls[0].requestId, "s1");
     assert.equal(calls[0].result.action, "decline");
     assert.deepEqual(output, ["\nDigital Vinav stopped by phone reply.\n"]);
     h.attachment.stop();
   } finally {
-    killSwitch.run = original;
+    stub.restore();
+  }
+});
+
+test("a STOP answer without a persona is delivered as a normal answer", async () => {
+  const stub = await stubKillSwitch("stopped");
+  try {
+    const calls = [];
+    const h = harness(async call => { calls.push(call); return { success: true }; });
+    h.emit(question("s2"));
+    await tick();
+    assert.equal(await h.bridge.onReply({ requestID: "s2", decision: "answer", answers: { choice: ["STOP"] } }), true);
+    assert.equal(stub.runs, 0);
+    assert.equal(calls[0].result.action, "accept");
+    assert.deepEqual(calls[0].result.content, { choice: "STOP" });
+    h.attachment.stop();
+  } finally {
+    stub.restore();
+  }
+});
+
+test("a Stop answer that is one of the question's own options is not the kill switch", async () => {
+  const stub = await stubKillSwitch("stopped");
+  try {
+    const calls = [];
+    const h = harness(async call => { calls.push(call); return { success: true }; });
+    h.bridge.setPersona("digital-vinav");
+    h.emit({ type: "elicitation.requested", data: { requestId: "s3", message: "Build?", requestedSchema: {
+      type: "object", properties: { choice: { type: "string", enum: ["Continue", "Stop"] } }, required: ["choice"]
+    } } });
+    await tick();
+    assert.equal(await h.bridge.onReply({ requestID: "s3", decision: "answer", answers: { choice: ["Stop"] } }), true);
+    assert.equal(stub.runs, 0);
+    assert.equal(calls[0].result.action, "accept");
+    assert.deepEqual(calls[0].result.content, { choice: "Stop" });
+    h.attachment.stop();
+  } finally {
+    stub.restore();
+  }
+});
+
+test("STOP reports a missing or failing kill switch", async () => {
+  for (const [result, line] of [
+    ["missing", /^\nSTOP received but .*\/dv is missing\.\n$/],
+    ["failed", /kill switch failed; stop it from the Mac/]
+  ]) {
+    const stub = await stubKillSwitch(result);
+    try {
+      const h = harness(async () => ({ success: true }));
+      h.bridge.setPersona("digital-vinav");
+      const output = [];
+      h.bridge.output = text => output.push(text);
+      h.emit(question("s4"));
+      await tick();
+      await h.bridge.onReply({ requestID: "s4", decision: "answer", answers: { choice: ["stop"] } });
+      assert.equal(output.length, 1);
+      assert.match(output[0], line);
+      h.attachment.stop();
+    } finally {
+      stub.restore();
+    }
   }
 });

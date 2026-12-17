@@ -170,6 +170,9 @@ export class Bridge {
     this.sourceSessionID = sourceSessionID;
     this.send({ type: "metadata", title: this.title, sourceSessionID, ...this.personaField() });
   }
+  get currentPersona(): string | undefined {
+    return this.persona;
+  }
   setPersona(persona: string | undefined): void {
     this.persona = persona && /^[a-z-]{1,32}$/.test(persona) ? persona : undefined;
   }
