@@ -194,6 +194,85 @@ test("live permissions recover omitted prompt metadata for the exact pending req
   h.attachment.stop();
 });
 
+test("managed settings do not disable session automation when the runtime explicitly permits it", async () => {
+  const h = harness(async () => ({ success: true }));
+  const approvals = [];
+  h.session.rpc.managedSettings = { getCurrentSnapshot: async () => ({
+    source: "server", managedKeys: ["model", "permissions", "vscode"],
+    failClosed: false, bypassPermissionsDisabled: false,
+    permissionsContext: { failClosed: false, permissions: { deny: ["shell(blocked)"] } }
+  }) };
+  h.session.rpc.permissions.handlePendingPermissionRequest = async value => {
+    approvals.push(value);
+    return { success: true };
+  };
+  h.emit({ type: "permission.requested", data: { requestId: "ordinary",
+    permissionRequest: { kind: "shell", fullCommandText: "npm test" } } });
+  await tick();
+  assert.equal(h.bridge.pending.requests[0].sessionAutoEligible, true);
+  assert.equal(h.bridge.pending.requests[0].autoEligible, false);
+  assert.equal(await h.bridge.onReply({
+    requestID: "ordinary", decision: "allow", automatic: true, approvalScope: "session"
+  }), true);
+  assert.deepEqual(approvals, [{
+    requestId: "ordinary", result: { kind: "approve-once", approvedInteractively: false }
+  }]);
+  for (const [id, permissionRequest] of [
+    ["required", { kind: "shell", managedApprovalRequired: true }],
+    ["sandbox", { kind: "shell", requestSandboxBypass: true }],
+    ["access", { kind: "extension-permission-access" }]
+  ]) {
+    h.emit({ type: "permission.requested", data: { requestId: id, permissionRequest } });
+    await tick();
+    assert.equal(h.bridge.pending.requests.find(r => r.id === id).sessionAutoEligible, false);
+    assert.equal(await h.bridge.onReply({
+      requestID: id, decision: "allow", automatic: true, approvalScope: "session"
+    }), false);
+  }
+  assert.equal(approvals.length, 1);
+  h.attachment.stop();
+});
+
+test("session automation fails closed on missing policy guarantees and rechecks bypass restrictions", async () => {
+  const h = harness(async () => ({ success: true }));
+  const permitted = {
+    source: "server", managedKeys: ["permissions"], failClosed: false,
+    bypassPermissionsDisabled: false, permissionsContext: { failClosed: false }
+  };
+  let policy = permitted;
+  let approvals = 0;
+  h.session.rpc.managedSettings = { getCurrentSnapshot: async () => policy };
+  h.session.rpc.permissions.handlePendingPermissionRequest = async () => {
+    approvals++;
+    return { success: true };
+  };
+  h.emit({ type: "permission.requested", data: { requestId: "changed",
+    permissionRequest: { kind: "write", path: "/project/file" } } });
+  await tick();
+  assert.equal(h.bridge.pending.requests[0].sessionAutoEligible, true);
+  policy = { ...permitted, bypassPermissionsDisabled: true };
+  await assert.rejects(h.bridge.onReply({
+    requestID: "changed", decision: "allow", automatic: true, approvalScope: "session"
+  }), /policy/i);
+  for (const [id, snapshot] of [
+    ["explicit", policy],
+    ["unknown", null],
+    ["unresolved", { ...permitted, failClosed: true }],
+    ["missing-bypass", { ...permitted, bypassPermissionsDisabled: undefined }],
+    ["missing-context", { ...permitted, permissionsContext: undefined }],
+    ["unresolved-context", { ...permitted, permissionsContext: { failClosed: true } }],
+    ["unmanaged-disabled", { source: "none", managedKeys: [], failClosed: false, bypassPermissionsDisabled: true }]
+  ]) {
+    policy = snapshot;
+    h.emit({ type: "permission.requested", data: { requestId: id,
+      permissionRequest: { kind: "shell", fullCommandText: "npm test" } } });
+    await tick();
+    assert.equal(h.bridge.pending.requests.find(r => r.id === id).sessionAutoEligible, false, id);
+  }
+  assert.equal(approvals, 0);
+  h.attachment.stop();
+});
+
 test("failed live prompt lookup reports unavailable choices without inventing scopes", async () => {
   const h = harness(async () => ({ success: true }));
   h.session.rpc.managedSettings = { getCurrentSnapshot: async () => ({ source: "none", failClosed: false, managedKeys: [] }) };

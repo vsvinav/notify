@@ -64,8 +64,11 @@ export function attachCopilot(session: CopilotSession, bridge: Bridge) {
     if (!["read", "write", "shell", "mcp", "custom-tool"].includes(request.kind) ||
         request.managedApprovalRequired || ("requestSandboxBypass" in request && request.requestSandboxBypass)) return manual;
     const policy = await session.rpc.managedSettings.getCurrentSnapshot();
-    if (!policy || policy.source !== "none" || policy.failClosed || policy.managedKeys.length) return manual;
-    return { safe: request.kind === "read" && await safeRead(bridge.cwd, "Read", { file_path: request.path }), session: true };
+    if (!policy || policy.failClosed !== false || policy.bypassPermissionsDisabled === true) return manual;
+    const unmanaged = policy.source === "none" && policy.managedKeys.length === 0;
+    // Managed settings alone are not a restriction; mandatory requests stay manual above.
+    if (!unmanaged && (policy.bypassPermissionsDisabled !== false || policy.permissionsContext?.failClosed !== false)) return manual;
+    return { safe: unmanaged && request.kind === "read" && await safeRead(bridge.cwd, "Read", { file_path: request.path }), session: true };
   }
   async function permissionResponse(id: string, reply: Reply, options: ScopedOption[] = []) {
     if (reply.permissionOptionID) {
