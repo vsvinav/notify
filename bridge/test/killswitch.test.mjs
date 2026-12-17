@@ -19,12 +19,12 @@ test("isStopReply ignores STOP when it is one of the offered option labels", () 
   assert.equal(isStopReply({ choice: ["STOP"] }, []), true);
 });
 
-async function home(persona, body) {
+async function home(persona, body, mode = 0o700) {
   const dir = await mkdtemp(join(tmpdir(), "notify-home-"));
   const command = stopCommandPath(persona, dir);
   await mkdir(join(command, ".."), { recursive: true });
   await writeFile(command, body);
-  await chmod(command, 0o700);
+  await chmod(command, mode);
   return dir;
 }
 
@@ -43,6 +43,11 @@ test("runStop runs the persona's stop command with no arguments and reports succ
 test("runStop reports a persona without a stop command", async () => {
   const h = await home("ops-bot", "#!/bin/sh\nexit 0\n");
   assert.equal(await runStop("other", h), "missing");
+});
+
+test("runStop treats a non-executable stop file as missing", async () => {
+  const h = await home("ops-bot", "#!/bin/sh\nexit 0\n", 0o644);
+  assert.equal(await runStop("ops-bot", h), "missing");
 });
 
 test("runStop reports a failing stop command", async () => {

@@ -1,4 +1,5 @@
 import { execFile } from "node:child_process";
+import { access, constants } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import type { Question } from "./protocol.ts";
@@ -20,9 +21,12 @@ export function isStopReply(answers: Record<string, string[]> | undefined, quest
 
 export type StopResult = "stopped" | "missing" | "failed";
 
-export function runStop(persona: string, home?: string): Promise<StopResult> {
+// A stop file that exists but is not executable counts as absent, matching the Mac's check.
+export async function runStop(persona: string, home?: string): Promise<StopResult> {
+  const command = stopCommandPath(persona, home);
+  try { await access(command, constants.X_OK); } catch { return "missing"; }
   return new Promise(resolve => {
-    execFile(stopCommandPath(persona, home), [], { timeout: 10_000 }, error => {
+    execFile(command, [], { timeout: 10_000 }, error => {
       if (!error) resolve("stopped");
       else resolve((error as NodeJS.ErrnoException).code === "ENOENT" ? "missing" : "failed");
     });
