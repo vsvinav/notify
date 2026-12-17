@@ -283,3 +283,22 @@ for (const recovered of [false, true]) test(`${recovered ? "recovered" : "live"}
   assert.equal(h.acknowledged.length, 1);
   h.attachment.stop();
 });
+
+test("elicitation title tag sets request category and is stripped", async () => {
+  const h = harness(async () => ({ success: true }));
+  h.emit({ type: "elicitation.requested", data: { requestId: "r1", message: "[dv:digest] Your digest for today",
+    requestedSchema: { type: "object", properties: { ack: { type: "boolean", title: "Got it" } } } } });
+  await tick();
+  const request = h.bridge.pending.requests.at(-1);
+  assert.equal(request.category, "digest");
+  assert.equal(request.title, "Your digest for today");
+  h.attachment.stop();
+});
+
+test("untagged elicitation defaults to approval", async () => {
+  const h = harness(async () => ({ success: true }));
+  h.emit(question("r2"));
+  await tick();
+  assert.equal(h.bridge.pending.requests.at(-1).category, "approval");
+  h.attachment.stop();
+});

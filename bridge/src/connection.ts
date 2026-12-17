@@ -21,6 +21,7 @@ export class Bridge {
   private state = "ready";
   private lastText = "";
   private title?: string;
+  private persona?: string;
   private sourceSessionID?: string;
   private warned = false;
   private capabilities = { steering: false, steeringImmediate: false, sessionAutoYes: false, subagentChat: false, subagentStop: false,
@@ -69,7 +70,7 @@ export class Bridge {
               this.warned = false;
               this.onConnectionChange?.(true);
               this.send({ type: "state", state: this.state, text: this.lastText });
-              if (this.title !== undefined) this.send({ type: "metadata", title: this.title, sourceSessionID: this.sourceSessionID });
+              if (this.title !== undefined) this.send({ type: "metadata", title: this.title, sourceSessionID: this.sourceSessionID, ...this.personaField() });
               this.send({ type: "capabilities", ...this.capabilities, activityFeed: this.activityFeed });
               if (this.teamSnapshot) this.send({ type: "team", team: this.teamSnapshot });
               for (const activity of this.activities.values()) this.send({ type: "activity", activity });
@@ -167,7 +168,13 @@ export class Bridge {
   setTitle(title: string, sourceSessionID = this.sessionID): void {
     this.title = title.trim().slice(0, 300);
     this.sourceSessionID = sourceSessionID;
-    this.send({ type: "metadata", title: this.title, sourceSessionID });
+    this.send({ type: "metadata", title: this.title, sourceSessionID, ...this.personaField() });
+  }
+  setPersona(persona: string | undefined): void {
+    this.persona = persona && /^[a-z-]{1,32}$/.test(persona) ? persona : undefined;
+  }
+  private personaField(): { persona?: string } {
+    return this.persona ? { persona: this.persona } : {};
   }
   output(text: string): void {
     if (this.terminalChat) process.stdout.write(text);

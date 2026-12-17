@@ -1,6 +1,6 @@
 import type { CopilotSession, SessionEvent } from "@github/copilot-sdk";
 import { Bridge } from "./connection.ts";
-import { formContent, formQuestions, object, safeRead, validateReply, type Reply, type Request } from "./protocol.ts";
+import { formContent, formQuestions, object, parseCategoryTag, safeRead, validateReply, type Reply, type Request } from "./protocol.ts";
 import { scopedOptions, selectedPermissionOption, type ScopedOption } from "./permission-options.ts";
 
 type Submission = { request: Request; respond: (reply: Reply) => Promise<{ success: boolean }> };
@@ -137,8 +137,9 @@ export function attachCopilot(session: CopilotSession, bridge: Bridge) {
       const agentInitiated = data.elicitationSource === undefined;
       await offer(data.requestId, async () => {
         const questions = data.mode === "url" ? [] : formQuestions(data.requestedSchema, agentInitiated);
+        const tagged = parseCategoryTag(data.message);
         return {
-          request: { id: data.requestId, kind: questions.length ? "question" : "permission", title: data.message,
+          request: { id: data.requestId, kind: questions.length ? "question" : "permission", title: tagged.title, category: tagged.category,
             detail: data.mode === "url" ? `Complete this browser action yourself before approving:\n${data.url ?? "No URL supplied"}` : detail(data.requestedSchema),
             autoEligible: false, questions },
           respond: reply => session.rpc.ui.handlePendingElicitation({

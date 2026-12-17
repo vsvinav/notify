@@ -115,3 +115,17 @@ test("scope validation cannot race duplicate clicks or a terminal cancellation",
   assert.equal(await sending, false, "A cancelled request cannot be approved after a slow lookup");
   assert.equal((await result).cancelled, true);
 });
+
+test("setTitle includes persona only when a valid persona is set", () => {
+  const bridge = new Bridge("copilot", process.cwd(), "/missing", "fixture", false);
+  const sent: any[] = [];
+  (bridge as any).send = (packet: unknown) => sent.push(packet);
+  bridge.setTitle("Plain");
+  assert.equal(sent.at(-1).persona, undefined);
+  bridge.setPersona("digital-vinav");
+  bridge.setTitle("Digital Vinav");
+  assert.deepEqual(sent.at(-1), { type: "metadata", title: "Digital Vinav", sourceSessionID: "fixture", persona: "digital-vinav" });
+  bridge.setPersona("Bad Persona!");
+  bridge.setTitle("x");
+  assert.equal(sent.at(-1).persona, undefined);
+});

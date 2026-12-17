@@ -11,6 +11,11 @@ const session = await joinSession({
   onPermissionRequest: () => ({ kind: "no-result" })
 });
 const bridge = new Bridge("copilot", process.cwd(), undefined, session.sessionId, false);
+const persona = process.env.NOTIFY_PERSONA;
+if (persona) {
+  bridge.setPersona(persona);
+  bridge.setTitle(persona === "digital-vinav" ? "Digital Vinav" : persona);
+}
 const attachment = attachCopilot(session, bridge);
 const activity = new ActivityFeed(entry => bridge.activity(entry));
 const team = attachSubagents(session, bridge);
